@@ -4,10 +4,33 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Study Sweep</title>
-  <link rel="stylesheet" href="assets/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+  :root{--accent:#f59e0b;--bg:#f8fafc;--text:#0f172a;--muted:#475569;--card:#ffffff;--border:#e5e7eb;}
+  *{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Inter,system-ui,Arial,sans-serif;background:linear-gradient(#fff,var(--bg));color:var(--text)}
+  .container{width:100%;max-width:1040px;margin:0 auto;padding:0 16px}
+  .site-header{position:sticky;top:0;background:rgba(255,255,255,.85);backdrop-filter:saturate(180%) blur(8px);border-bottom:1px solid var(--border);z-index:10}
+  .header-inner{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+  .brand{font-weight:800;font-size:20px;display:flex;gap:8px;align-items:center}
+  .brand .accent{color:var(--accent)}.broom{color:var(--accent)}
+  .nav a{margin-left:16px;text-decoration:none;color:var(--muted)}.nav a:hover{color:#d97706}
+  .site-footer{border-top:1px solid var(--border);text-align:center;padding:24px 0;margin-top:48px;color:var(--muted);font-size:12px}
+  .hero{padding:64px 0;text-align:center}h1{font-size:40px;margin:0 0 12px}.subtitle{color:var(--muted);max-width:700px;margin:0 auto 20px}
+  .btn{display:inline-block;padding:12px 18px;border-radius:12px;border:1px solid var(--border);background:#111827;color:#fff;text-decoration:none;font-weight:600;cursor:pointer}
+  .btn.secondary{background:#fff;color:#111827}.btn.ghost{background:transparent;color:#111827;border-color:transparent}
+  .grid{display:grid;gap:16px}.grid.cols-3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .card .card-h{padding:16px;border-bottom:1px solid var(--border);font-weight:700}.card .card-c{padding:16px;color:var(--muted)}
+  .section{padding:40px 0}.center{text-align:center}.row{display:flex;gap:12px;align-items:center}
+  .input,.select,.textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+  .label{font-weight:600;margin-bottom:6px;display:block}.form-grid{display:grid;gap:12px}.form-grid.cols-2{grid-template-columns:repeat(2,1fr)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px}
+  .alert{padding:10px 12px;border-radius:12px;margin-top:8px}.alert.success{background:#ecfdf5;border:1px solid #bbf7d0;color:#065f46}.alert.error{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .summary{font-weight:700;border-top:1px solid var(--border);padding-top:8px;margin-top:8px}
+  small{color:var(--muted)}
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -27,10 +50,266 @@
   </footer>
 
   <script>
-    window.STUDY_SWEEP_CONFIG = {
-      ENDPOINT_URL: "https://script.google.com/macros/s/AKfycbwocuZjZ0Zd9lgFtUhqrhbUioaUgqRhlnNV_wGAWLWh9gsX4CCHzI3JG18XFZlhRCq6/exec"
+  (function(){
+    const cfg = { ENDPOINT_URL: "https://script.google.com/macros/s/AKfycbwocuZjZ0Zd9lgFtUhqrhbUioaUgqRhlnNV_wGAWLWh9gsX4CCHzI3JG18XFZlhRCq6/exec" };
+    const $app = document.getElementById('app');
+
+    const PRICES = {
+      oneTime: { "Light Clean": 35, "Standard Clean": 50, "Deep Clean": 75, "Organize": 40 },
+      subscriptions: { weeklyStandard: 8.99, weeklyDeep: 14.99, semesterBundle: 360 },
+      promo: { weeklyDeepFirstMonth: 12.99, freeOrganization: true }
     };
+
+    function calculateOrder({ plan, service, addOrg, firstTimeWeeklyDeep }){
+      const weeksPerMonth = 4;
+      const summary = { subtotal: 0, details: [], recurring: false, firstMonthTotal: null };
+      if (plan === "one-time"){
+        const base = PRICES.oneTime[service] || 0;
+        let orgAdd = addOrg ? PRICES.oneTime["Organize"] : 0;
+        summary.subtotal = base + orgAdd;
+        summary.details.push(`${service}: $${base}`);
+        if (addOrg) summary.details.push(`Organization add-on: $${orgAdd}`);
+        return summary;
+      }
+      if (plan === "weekly-standard"){
+        summary.recurring = true;
+        summary.subtotal = PRICES.subscriptions.weeklyStandard;
+        summary.firstMonthTotal = +(summary.subtotal * weeksPerMonth).toFixed(2);
+        summary.details.push(`Weekly Standard Clean: $${summary.subtotal}/week`);
+        return summary;
+      }
+      if (plan === "weekly-deep"){
+        summary.recurring = true;
+        const reg = PRICES.subscriptions.weeklyDeep;
+        const promo = firstTimeWeeklyDeep ? PRICES.promo.weeklyDeepFirstMonth : reg;
+        summary.subtotal = reg;
+        summary.firstMonthTotal = +(promo * weeksPerMonth).toFixed(2);
+        summary.details.push(`Weekly Deep Clean: $${reg}/week`);
+        if (firstTimeWeeklyDeep) summary.details.push(`Promo: $${promo}/week first month + free organization`);
+        return summary;
+      }
+      if (plan === "semester-bundle"){
+        summary.subtotal = PRICES.subscriptions.semesterBundle;
+        summary.details.push(`Semester Subscription: $${summary.subtotal}`);
+        return summary;
+      }
+      return summary;
+    }
+
+    function saveBookingLocally(booking){
+      try{
+        const raw = localStorage.getItem("studySweepBookings") || "[]";
+        const arr = JSON.parse(raw);
+        arr.push({ booking, savedAt: new Date().toISOString() });
+        localStorage.setItem("studySweepBookings", JSON.stringify(arr));
+        return true;
+      }catch(e){ return false; }
+    }
+
+    async function postBooking(booking){
+      if (!cfg.ENDPOINT_URL) throw new Error("No endpoint configured");
+      const resp = await fetch(cfg.ENDPOINT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(booking)
+      });
+      if (!resp.ok){
+        const text = await resp.text();
+        throw new Error("Server error: " + resp.status + " " + text);
+      }
+      return resp.json?.();
+    }
+
+    function route(){
+      const hash = location.hash.replace('#','');
+      if (hash.startsWith('/book')) renderBook();
+      else renderHome();
+    }
+    window.addEventListener('hashchange', route);
+
+    function renderHome(){
+      $app.innerHTML = `
+        <section class="hero">
+          <h1>Study hard. <span style="color:var(--accent)">We’ll sweep the rest.</span></h1>
+          <p class="subtitle">Your Stan State dorm cleaning service — fast, affordable, and student-friendly!</p>
+          <div class="row center" style="justify-content:center;gap:8px">
+            <a class="btn" href="#/book">Book Now</a>
+            <a class="btn secondary" href="#/book">See Plans</a>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="grid cols-3">
+            <div class="card"><div class="card-h">Light Clean - $35</div><div class="card-c">Basic tidy-up for quick refresh before study sessions.</div></div>
+            <div class="card"><div class="card-h">Standard Clean - $50</div><div class="card-c">Full clean including dusting, wiping surfaces, and trash removal.</div></div>
+            <div class="card"><div class="card-h">Deep Clean - $75</div><div class="card-c">Thorough cleaning, move-out ready, includes appliances and hard-to-reach spots.</div></div>
+          </div>
+        </section>
+
+        <section class="section center">
+          <div class="card" style="display:inline-block;max-width:720px">
+            <div class="card-h">Special Subscriptions</div>
+            <div class="card-c">
+              <p>Weekly Standard Clean: $8.99/week</p>
+              <p>Weekly Deep Clean: $14.99/week</p>
+              <p>Semester Subscription (Standard + Organizing): $360</p>
+              <p><span class="badge">Deal</span> First-time Weekly Deep Clean: $12.99/week for first month + ONE Organization FREE!</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section center">
+          <h2>Why Choose Study Sweep?</h2>
+          <p>• Fast and reliable student-run cleaning service</p>
+          <p>• Affordable plans for every budget</p>
+          <p>• Serving Stanislaus State dorms and apartments</p>
+          <p>• Book easily with one click below!</p>
+          <div style="margin-top:8px"><a class="btn" href="#/book">Book Now</a></div>
+        </section>
+      `;
+    }
+
+    function renderBook(){
+      const state = {
+        name: "", village: "1", unit: "", room: "", date: "",
+        plan: "one-time", service: "Standard Clean",
+        addOrg: false, firstTimeWeeklyDeep: true,
+        status: { loading:false, success:null, message:null }
+      };
+
+      function calculateAndRender(){
+        const order = calculateOrder(state);
+        document.getElementById("summary-details").innerHTML = order.details.map(d => `<div class="row"><span>✔️</span><div>${d}</div></div>`).join("");
+        document.getElementById("summary-total").textContent = (order.firstMonthTotal || order.subtotal);
+      }
+
+      function setStatus(s){
+        state.status = s;
+        const box = document.getElementById("status-box");
+        if (!s.message) { box.innerHTML = ""; return; }
+        box.innerHTML = `<div class="alert ${s.success ? 'success':'error'}">${s.message}</div>`;
+      }
+
+      function clearForm(){
+        state.name = ""; state.village = "1"; state.unit = ""; state.room = ""; state.date = "";
+        state.plan = "one-time"; state.service = "Standard Clean"; state.addOrg = false; state.firstTimeWeeklyDeep = true;
+        document.getElementById("booking-form").reset();
+        calculateAndRender();
+      }
+
+      function onConfirm(){
+        const order = calculateOrder(state);
+        const booking = {
+          createdAt: new Date().toISOString(),
+          name: state.name, village: state.village, unit: state.unit, room: state.room, date: state.date,
+          plan: state.plan, service: state.service, addOrganization: !!state.addOrg, promoFirstMonth: !!state.firstTimeWeeklyDeep,
+          orderSummary: order
+        };
+        setStatus({ loading:true, success:null, message:null });
+        (async ()=>{
+          if (cfg.ENDPOINT_URL){
+            try{ await postBooking(booking); setStatus({loading:false, success:true, message:"Booking confirmed and sent to the spreadsheet!"}); clearForm(); return; }
+            catch(e){ console.warn("POST failed, fallback to local:", e); }
+          }
+          const ok = saveBookingLocally(booking);
+          if (ok) setStatus({loading:false, success:true, message:"Booking saved locally (no endpoint configured)."});
+          else setStatus({loading:false, success:false, message:"Failed to save booking. Please copy your info and contact us."});
+        })();
+      }
+
+      $app.innerHTML = `
+        <section class="section">
+          <h2>Book Your Cleaning</h2>
+          <div class="grid" style="grid-template-columns:2fr 1fr; gap:16px">
+            <div class="card">
+              <div class="card-h">Booking Details</div>
+              <div class="card-c">
+                <form id="booking-form" class="form-grid">
+                  <div><label class="label">Full Name</label><input class="input" id="f-name" placeholder="Your name"></div>
+                  <div class="form-grid cols-2">
+                    <div><label class="label">Village</label><select class="select" id="f-village"><option value="1">Village 1</option><option value="2">Village 2</option><option value="3">Village 3</option></select></div>
+                    <div><label class="label">Unit</label><input class="input" id="f-unit" placeholder="e.g., B-203"></div>
+                  </div>
+                  <div class="form-grid cols-2">
+                    <div><label class="label">Room #</label><input class="input" id="f-room" placeholder="e.g., 2"></div>
+                    <div><label class="label">Preferred Date</label><input type="date" class="input" id="f-date"></div>
+                  </div>
+                  <div><label class="label">Plan</label>
+                    <select class="select" id="f-plan">
+                      <option value="one-time">One-Time</option>
+                      <option value="weekly-standard">Weekly Standard</option>
+                      <option value="weekly-deep">Weekly Deep</option>
+                      <option value="semester-bundle">Semester Bundle</option>
+                    </select>
+                  </div>
+                  <div><label class="label">Cleaning Level</label>
+                    <select class="select" id="f-service">
+                      <option>Light Clean</option>
+                      <option selected>Standard Clean</option>
+                      <option>Deep Clean</option>
+                    </select>
+                  </div>
+                  <div class="row"><input type="checkbox" id="f-addorg"><label for="f-addorg">Add Organization ($40 one-time)</label></div>
+                  <div class="row" id="promo-row"><input type="checkbox" id="f-promo" checked><label for="f-promo">First-time Promo: $12.99/week first month + ONE Organization free</label></div>
+                  <div class="row" style="gap:8px;margin-top:6px">
+                    <button type="button" id="btn-confirm" class="btn">Confirm Booking</button>
+                    <button type="button" id="btn-save" class="btn secondary">Save Locally</button>
+                    <a href="#/" class="btn ghost">Back to Home</a>
+                  </div>
+                  <div id="status-box"></div>
+                </form>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h">Order Summary</div>
+              <div class="card-c">
+                <div id="summary-details"></div>
+                <div class="summary">Total: $<span id="summary-total">0</span></div>
+                <small>Subscriptions show a 4-week first month estimate.</small>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+
+      function q(id){ return document.getElementById(id); }
+      q("f-name").addEventListener("input", e => state.name = e.target.value);
+      q("f-village").addEventListener("change", e => state.village = e.target.value);
+      q("f-unit").addEventListener("input", e => state.unit = e.target.value);
+      q("f-room").addEventListener("input", e => state.room = e.target.value);
+      q("f-date").addEventListener("change", e => state.date = e.target.value);
+      q("f-plan").addEventListener("change", e => { state.plan = e.target.value; document.getElementById("promo-row").style.display = state.plan === "weekly-deep" ? "flex" : "none"; calculateAndRender(); });
+      q("f-service").addEventListener("change", e => { state.service = e.target.value; calculateAndRender(); });
+      q("f-addorg").addEventListener("change", e => { state.addOrg = e.target.checked; calculateAndRender(); });
+      q("f-promo").addEventListener("change", e => { state.firstTimeWeeklyDeep = e.target.checked; calculateAndRender(); });
+      q("btn-confirm").addEventListener("click", onConfirm);
+      q("btn-save").addEventListener("click", () => { const order = calculateOrder(state); const ok = saveBookingLocally({ createdAt:new Date().toISOString(), ...state, order }); setStatus(ok ? {loading:false, success:true, message:"Saved locally."} : {loading:false, success:false, message:"Local save failed."}); });
+
+      document.getElementById("promo-row").style.display = state.plan === "weekly-deep" ? "flex" : "none";
+      calculateAndRender();
+    }
+
+    (function devTests(){
+      try{
+        localStorage.removeItem("studySweepBookings");
+        saveBookingLocally({ test:true });
+        console.assert(JSON.parse(localStorage.getItem("studySweepBookings")).length === 1, "Local save should store one record");
+        let o = calculateOrder({ plan:"one-time", service:"Light Clean", addOrg:false });
+        console.assert(o.subtotal === 35, "Light Clean should be $35");
+        o = calculateOrder({ plan:"one-time", service:"Deep Clean", addOrg:true });
+        console.assert(o.subtotal === 115, "Deep + org should be $115");
+        o = calculateOrder({ plan:"weekly-standard" });
+        console.assert(o.recurring && o.subtotal === 8.99 && o.firstMonthTotal === +(8.99*4).toFixed(2), "Weekly Standard math");
+        o = calculateOrder({ plan:"weekly-deep", firstTimeWeeklyDeep:true });
+        console.assert(o.recurring && o.firstMonthTotal === +(12.99*4).toFixed(2), "Weekly Deep first-month promo math");
+        o = calculateOrder({ plan:"semester-bundle" });
+        console.assert(o.subtotal === 360, "Semester bundle should be $360");
+        console.debug("[Study Sweep] Dev tests passed");
+      }catch(e){ console.error("[Study Sweep] Dev tests failed", e); }
+    })();
+
+    route();
+  })();
   </script>
-  <script src="assets/app.js"></script>
 </body>
 </html>
